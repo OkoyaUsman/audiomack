@@ -4,12 +4,12 @@ A Python command-line tool to download music from Audiomack using simple HTTP re
 
 ## Features
 
-- 🎵 Download music from Audiomack
+- 🎵 Download individual songs or full albums
+- 📋 Batch download — process multiple URLs in one run
 - 🔐 OAuth 1.0 authentication with HMAC-SHA1 signature
-- ✅ URL validation to ensure only valid Audiomack URLs are processed
-- 📁 Automatic file organization in a `downloads` directory
+- 📁 Automatic file organization: songs go to `downloads/`, album tracks go to `downloads/<album title>/`
 - 🎧 High-quality audio downloads (HQ enabled)
-- 🚀 Simple command-line interface
+- ⏭️ Skips failed tracks and continues to the next one
 
 ## Prerequisites
 
@@ -24,97 +24,85 @@ git clone https://github.com/OkoyaUsman/audiomack.git
 cd audiomack
 ```
 
-2. Navigate to the project directory:
-```bash
-cd audiomack
-```
-
-3. Install the required dependencies:
+2. Install the required dependencies:
 ```bash
 pip install -r requirements.txt
 ```
 
-Or install directly:
-```bash
-pip install requests
-```
-
 ## Usage
 
-Run the script with an Audiomack URL set inside main.py:
+Edit the `URLS` list in `main.py` with one or more Audiomack URLs (songs and/or albums can be mixed freely):
+
+```python
+URLS = [
+    "https://audiomack.com/artist/song/song-name",
+    "https://audiomack.com/artist/album/album-name",
+]
+```
+
+Then run:
 
 ```bash
 python main.py
 ```
 
-
 ### Output
 
-The downloaded audio file will be saved in the `downloads` directory with a filename based on the song path. For example:
-- URL: `https://audiomack.com/artist/song-name`
-- Output: `downloads/artist_song-name.m4a` (or appropriate extension)
+- **Song** → `downloads/<song-name>.<ext>`
+- **Album** → `downloads/<album title>/<track name>.<ext>`
+
+File extensions (`.mp3`, `.m4a`, etc.) are detected automatically from the API response.
 
 ## How It Works
 
-1. **OAuth Authentication**: 
-   - Generates a random nonce for each request
-   - Creates an OAuth timestamp
-   - Builds OAuth parameters including consumer key, signature method, and version
-   - Generates an HMAC-SHA1 signature using the consumer secret
-
-3. **API Request**: 
-   - Sends an authenticated GET request to the Audiomack API
-   - Receives a signed URL for the audio file
-
-4. **Download**: 
-   - Downloads the audio file from the signed URL
-   - Saves it to the `downloads` directory with an appropriate filename and extension
+1. **URL detection**: Each URL is checked — `/album/` paths trigger album mode, everything else is treated as a single song.
+2. **Album track discovery**: For albums, track URLs are extracted from the page's JSON-LD metadata (`<script type="application/ld+json">`).
+3. **OAuth authentication**: Each API request is signed with HMAC-SHA1 OAuth 1.0, generating a fresh nonce and timestamp per request.
+4. **Signed URL download**: The Audiomack API returns a time-limited signed URL; the audio file is downloaded from that URL and saved locally.
 
 ## Project Structure
 
 ```
 audiomack/
-├── main.py              # Main script file
+├── main.py              # Main script
 ├── requirements.txt     # Python dependencies
-├── README.md           # This file
-└── downloads/          # Directory where downloaded files are saved (created automatically)
+├── README.md            # This file
+└── downloads/           # Downloaded files (created automatically)
 ```
 
 ## Code Overview
 
-### Main Functions
+### Functions
 
-- `main()`: Entry point that handles argument parsing, API authentication, and file download
-- `generate_nonce(length: int)`: Generates a random nonce for OAuth authentication
-- `generate_signature(params: dict)`: Creates HMAC-SHA1 OAuth signature from parameters
-
-### Key Components
-
-- **OAuth 1.0 Authentication**: Implements the OAuth 1.0 protocol with HMAC-SHA1 signature method
-- **URL Parsing**: Uses `urllib.parse` to extract and validate URL components
-- **File Handling**: Uses `pathlib.Path` for cross-platform file path management
-
+| Function | Description |
+|---|---|
+| `main()` | Entry point; iterates over `URLS` and dispatches to song or album handler |
+| `fetch_soup(session, url)` | Fetches a page and returns a BeautifulSoup object |
+| `get_song_id(soup)` | Extracts the Audiomack song ID from the page HTML |
+| `get_album_info(soup)` | Parses JSON-LD to get album title and list of track URLs |
+| `download_album(session, url)` | Fetches album track list and downloads each track |
+| `download_song(session, url)` | Downloads a single song |
+| `download_track_by_id(...)` | Calls the play API and saves the audio file |
+| `build_params(section)` | Builds OAuth query parameters |
+| `generate_signature(params, url)` | Generates HMAC-SHA1 OAuth signature |
+| `sanitize(name)` | Strips unsafe characters from filenames/folder names |
 
 ## Requirements
 
-- `requests`: For making HTTP requests to the Audiomack API
+- `requests`
+- `beautifulsoup4`
 
-All other dependencies (os, hmac, time, base64, random, string, hashlib, argparse, urllib.parse, pathlib) are part of Python's standard library.
+All other dependencies are part of Python's standard library.
 
 ## Notes
 
 - The script uses a hardcoded consumer secret for OAuth authentication
-- Downloads are saved in high quality (HQ) format
-- The `downloads` directory is created automatically if it doesn't exist
-- File extensions are automatically detected from the API response
+- The `downloads` directory (and album subdirectories) are created automatically if they don't exist
+- If a track fails to download, the error is printed and the script moves on to the next track
 
 ## License
 
 This project is provided as-is for educational purposes. Please respect Audiomack's terms of service and copyright policies when using this tool.
-
-## Contributing
-
-Contributions are welcome! Please feel free to submit a Pull Request.
 
 ## Disclaimer
 
